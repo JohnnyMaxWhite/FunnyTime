@@ -247,7 +247,7 @@ async function initDB(){
   try{
     const sb=window.supabase;
     if(!sb){MODE='demo';setMode();return;}
-    DB=sb.createClient(u,k);MODE='live';setMode();
+    DB=sb.createClient(u,k);RT=DB;MODE='live';setMode();
     const pull=async(t,cb)=>{const{data}=await DB.from(t).select('*').order('ts',{ascending:false}).limit(200);cb((data||[]).reverse());};
     const sub=(t,cb)=>{pull(t,cb);DB.from(t).on('*',()=>pull(t,cb)).subscribe();};
     sub('words',d=>{Wcache=d;renderWord();renderBigAll();});
@@ -266,10 +266,28 @@ function setMode(){
 
 /* 初始化 */
 initWordChips();updStat();setMode();
-if(localStorage.getItem('wx_url')){
-  const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-  s.onload=initDB;document.head.appendChild(s);
-}
+/* 加载 Supabase JS：只要配了 config.js 或本机存过 key 就加载
+   （原写法只判断 localStorage，导致用 config.js 时库永远不加载 → 一直停在演示模式） */
+(function(){
+  const CFG0=window.SUPA_CONFIG||{};
+  const hasCfg=!!((localStorage.getItem('wx_url')||CFG0.url||'').trim() &&
+                  (localStorage.getItem('wx_key')||CFG0.key||'').trim());
+  if(!hasCfg) return;
+  if(window.supabase){initDB();return;}
+  const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  s.onload=function(){ try{initDB();}catch(e){console.error('[互动墙] initDB失败',e);} };
+  s.onerror=function(){ console.error('[互动墙] Supabase库加载失败（网络/CDN被拦）'); };
+  document.head.appendChild(s);
+  /* 8秒还没连上就提示，避免默默停在演示模式 */
+  setTimeout(function(){
+    if(MODE!=='live'){
+      const dot=$('connDot');
+      if(dot){dot.textContent='● 连接中/失败';dot.className='conn off';}
+      console.warn('[互动墙] 未进入实时模式。排查：1)config.js是否已上传 2)URL/key是否正确 3)CDN能否访问');
+    }
+  },8000);
+})();
 
 /* ================= 留念卡片生成（html2canvas） ================= */
 function openHelp(){go('help');}
