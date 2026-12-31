@@ -6,6 +6,6 @@
    申请步骤见《部署上线路线图.md》。
    ============================================================ */
 window.SUPA_CONFIG = {
-  url: '在这里粘贴你的Project URL',
-  key: '在这里粘贴你的anon public key'
+  url: 'https://fpsjbbudteditskdqleu.supabase.co',
+  key: 'sb_publishable_6YcVzMU0MbYTQfEHR7GMcw_MIW63ubu'
 };
