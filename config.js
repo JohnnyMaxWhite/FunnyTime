@@ -7,5 +7,5 @@
    ============================================================ */
 window.SUPA_CONFIG = {
   url: 'https://fpsjbbudteditskdqleu.supabase.co',
-  key: 'sb_publishable_6YcVzMU0MbYTQfEHR7GMcw_MIW63ubu'
+  key: '在这里粘贴你的sb_publishable_开头的那串'
 };

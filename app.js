@@ -246,8 +246,8 @@ async function initDB(){
   if(!u||!k){MODE='demo';setMode();return;}
   try{
     const sb=window.supabase;
-    if(!sb){MODE='demo';setMode();return;}
-    DB=sb.createClient(u,k);RT=DB;MODE='live';setMode();
+    if(!sb){MODE='demo';setMode();window.__why='supabase库未加载(CDN被拦或config未上传)';diag();return;}
+    DB=sb.createClient(u,k);RT=DB;MODE='live';setMode();window.__why='';
     const pull=async(t,cb)=>{const{data}=await DB.from(t).select('*').order('ts',{ascending:false}).limit(200);cb((data||[]).reverse());};
     const sub=(t,cb)=>{pull(t,cb);DB.from(t).on('*',()=>pull(t,cb)).subscribe();};
     sub('words',d=>{Wcache=d;renderWord();renderBigAll();});
@@ -255,7 +255,7 @@ async function initDB(){
     sub('stores',d=>{Scache=d;renderStory();});
     sub('votes',d=>{Vcache=d;renderVote();renderBigAll();});
     sub('moods',d=>{Mcache=d;renderMoodBig();});
-  }catch(e){MODE='demo';setMode();}
+  }catch(e){MODE='demo';setMode();window.__why='初始化异常:'+(e&&e.message||e);diag();}
 }
 function setMode(){
   $('modeTag').textContent=MODE==='live'?'实时模式':'演示模式';
@@ -277,7 +277,11 @@ initWordChips();updStat();setMode();
   const s=document.createElement('script');
   s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
   s.onload=function(){ try{initDB();}catch(e){console.error('[互动墙] initDB失败',e);} };
-  s.onerror=function(){ console.error('[互动墙] Supabase库加载失败（网络/CDN被拦）'); };
+  s.onerror=function(){ window.__why='CDN加载失败(jSDelivr被拦)';diag();
+    var f=document.createElement('script');f.src='https://unpkg.com/@supabase/supabase-js@2';
+    f.onload=function(){try{initDB();}catch(e){}};
+    f.onerror=function(){window.__why='CDN主备都失败(网络屏蔽)';diag();};
+    document.head.appendChild(f); };
   document.head.appendChild(s);
   /* 8秒还没连上就提示，避免默默停在演示模式 */
   setTimeout(function(){
@@ -285,6 +289,7 @@ initWordChips();updStat();setMode();
       const dot=$('connDot');
       if(dot){dot.textContent='● 连接中/失败';dot.className='conn off';}
       console.warn('[互动墙] 未进入实时模式。排查：1)config.js是否已上传 2)URL/key是否正确 3)CDN能否访问');
+      diag();
     }
   },8000);
 })();
@@ -592,4 +597,32 @@ function refreshPvCache(){
 }
 try{refreshPvCache();}catch(e){}
 
+}
+
+/* ===== 页面内诊断：手机不用开F12也能看到卡在哪 ===== */
+function diag(){
+  var CFG=(window.SUPA_CONFIG)||{};
+  var hasCfg=!!((CFG.url||'').trim()&&(CFG.key||'').trim());
+  var lib=!!window.supabase;
+  var host=(CFG.url||'').replace(/^https?:\/\//,'').split('/')[0];
+  var old=document.getElementById('diagBox');
+  if(old) old.remove();
+  var d=document.createElement('div');
+  d.id='diagBox';
+  d.style.cssText='position:fixed;left:8px;right:8px;bottom:64px;z-index:99999;background:rgba(20,20,22,.94);color:#e8e8ea;border:1px solid #4ade80;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.7;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+  var keyTail=(CFG.key||'').slice(-6);
+  d.innerHTML='<b style="color:#4ade80">🔧 连接诊断</b><br>'
+    +'config.js读取：'+(hasCfg?'<span style="color:#4ade80">✅ 已读到</span>':'<span style="color:#f87171">❌ 没读到(没上传/语法错)</span>')+'<br>'
+    +'数据库地址：'+(host||'（空）')+'<br>'
+    +'密钥尾6位：'+(keyTail||'（空）')+'<br>'
+    +'实时库文件：'+(lib?'<span style="color:#4ade80">✅ 已加载</span>':'<span style="color:#f87171">❌ 没加载</span>')+'<br>'
+    +'当前模式：'+(MODE==='live'?'<span style="color:#4ade80">实时</span>':'<span style="color:#f87171">演示(本机)</span>')+'<br>'
+    +(window.__why?'<span style="color:#fbbf24">原因：'+window.__why+'</span><br>':'')
+    +'<span style="color:#9ca3af">排查：config.js是否与index.html同目录一起上传？密钥是否为 sb_publishable_ 开头？CDN是否被校园网拦？</span>'
+    +'<div style="margin-top:8px;display:flex;gap:6px">'
+    +'<button id="diagRetry" style="flex:1;background:#4ade80;color:#111;border:0;border-radius:8px;padding:6px;font-size:12px;font-weight:700">重试连接</button>'
+    +'<button id="diagHide" style="flex:1;background:#374151;color:#fff;border:0;border-radius:8px;padding:6px;font-size:12px">关闭</button></div>';
+  document.body.appendChild(d);
+  document.getElementById('diagHide').onclick=function(){d.remove();};
+  document.getElementById('diagRetry').onclick=function(){d.remove();window.__why='';initDB();};
 }
